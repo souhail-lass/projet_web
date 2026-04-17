@@ -1,0 +1,36 @@
+# INF5190 – Application configuration
+# See config_schema.md for full documentation of each field.
+# NEVER commit real passwords or tokens to version control.
+
+# Email configuration (B1, E3)
+email:
+  smtp_host: smtp.gmail.com
+  smtp_port: 587
+  expediteur: votre.courriel@gmail.com
+  mot_de_passe: votre_mot_de_passe_application
+  destinataire: destinataire@example.com
+
+# Database
+database:
+  chemin: db/app.db
+
+# Data source
+donnees:
+  url: https://data.montreal.ca/dataset/05a9e718-6810-4e73-8bb9-5955efeb91a0/resource/7f939a08-be8a-45e1-b208-d8744dca8fc6/download/violations.csv
+
+# Twitter/X API credentials (B2)
+twitter:
+  api_key: VOTRE_API_KEY
+  api_secret: VOTRE_API_SECRET
+  access_token: VOTRE_ACCESS_TOKEN
+  access_token_secret: VOTRE_ACCESS_TOKEN_SECRET
+
+# Basic Auth credentials for D4
+auth:
+  utilisateur: admin
+  mot_de_passe: admin123
+
+# Flask
+flask:
+  secret_key: changez_cette_valeur_en_production
+  debug: false

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+
+{% block titre %}Erreur {{ code }} | Inspections alimentaires{% endblock %}
+
+{% block contenu %}
+  <section class="content-panel p-4 p-lg-5 text-center">
+    <p class="eyebrow mb-2">Erreur {{ code }}</p>
+    <h1 class="display-6 mb-3">{{ titre }}</h1>
+    <p class="lead text-secondary mb-4">{{ message }}</p>
+    <a class="btn btn-dark px-4" href="{{ url_for('page_accueil') }}">
+      Retour a l'accueil
+    </a>
+  </section>
+{% endblock %}

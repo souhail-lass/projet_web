@@ -1,0 +1,297 @@
+#%RAML 1.0
+title: API des contrevenants alimentaires de Montreal
+version: v1
+baseUri: http://localhost:5000
+mediaType: application/json
+
+/contrevenants:
+  get:
+    description: Retourne toutes les contraventions pour une plage de dates.
+    queryParameters:
+      du:
+        type: date-only
+        required: true
+        example: 2022-01-01
+      au:
+        type: date-only
+        required: true
+        example: 2024-12-31
+    responses:
+      200:
+        body:
+          application/json:
+            example: |
+              [
+                {
+                  "id": 1,
+                  "etablissement_id": 1,
+                  "id_poursuite": "10199",
+                  "business_id": "532",
+                  "date": "2024-09-25",
+                  "description": "Le lieu ou le vehicule doit etre exempt de contaminants.",
+                  "adresse": "530 Av. Ogilvy, Montreal, Quebec",
+                  "date_jugement": "2025-09-17",
+                  "etablissement_nom": "MARCHE MADHUBON",
+                  "montant": 2000.0,
+                  "proprietaire": "9068-9811 QUEBEC INC.",
+                  "ville": "Montreal",
+                  "statut": "Ouvert",
+                  "date_statut": "1993-10-12",
+                  "categorie": "Boucherie-epicerie"
+                }
+              ]
+      400:
+        body:
+          application/json:
+            example: |
+              {
+                "erreur": "Les parametres du et au sont obligatoires."
+              }
+
+/api/etablissements/noms:
+  get:
+    description: Retourne tous les noms distincts d'etablissements.
+    responses:
+      200:
+        body:
+          application/json:
+            example: |
+              [
+                "3 AMIGOS",
+                "MARCHE MADHUBON",
+                "TIM HORTONS"
+              ]
+
+/api/etablissements:
+  get:
+    description: Retourne les etablissements avec leur nombre d'infractions.
+    responses:
+      200:
+        body:
+          application/json:
+            example: |
+              [
+                {
+                  "nom": "RESTAURANT BASHA",
+                  "nb_infractions": 41
+                },
+                {
+                  "nom": "DOUBLE PIZZA",
+                  "nb_infractions": 34
+                }
+              ]
+
+/api/etablissements.xml:
+  get:
+    description: Retourne les etablissements avec leur nombre d'infractions en XML.
+    responses:
+      200:
+        body:
+          application/xml:
+            example: |
+              <?xml version="1.0" encoding="UTF-8"?>
+              <etablissements>
+                <etablissement>
+                  <nom>RESTAURANT BASHA</nom>
+                  <nb_infractions>41</nb_infractions>
+                </etablissement>
+                <etablissement>
+                  <nom>DOUBLE PIZZA</nom>
+                  <nb_infractions>34</nb_infractions>
+                </etablissement>
+              </etablissements>
+
+/api/etablissements.csv:
+  get:
+    description: Retourne les etablissements avec leur nombre d'infractions en CSV.
+    responses:
+      200:
+        body:
+          text/csv:
+            example: |
+              nom,nb_infractions
+              RESTAURANT BASHA,41
+              DOUBLE PIZZA,34
+
+/api/etablissement/{nom}:
+  uriParameters:
+    nom:
+      type: string
+      example: MARCHE MADHUBON
+  get:
+    description: Retourne toutes les contraventions d'un etablissement exact.
+    responses:
+      200:
+        body:
+          application/json:
+            example: |
+              [
+                {
+                  "id": 1,
+                  "etablissement_id": 1,
+                  "id_poursuite": "10199",
+                  "business_id": "532",
+                  "date": "2024-09-25",
+                  "description": "Le lieu ou le vehicule doit etre exempt de contaminants.",
+                  "adresse": "530 Av. Ogilvy, Montreal, Quebec",
+                  "date_jugement": "2025-09-17",
+                  "etablissement_nom": "MARCHE MADHUBON",
+                  "montant": 2000.0,
+                  "proprietaire": "9068-9811 QUEBEC INC.",
+                  "ville": "Montreal",
+                  "statut": "Ouvert",
+                  "date_statut": "1993-10-12",
+                  "categorie": "Boucherie-epicerie"
+                }
+              ]
+      404:
+        body:
+          application/json:
+            example: |
+              {
+                "erreur": "Etablissement introuvable."
+              }
+
+/api/inspections:
+  post:
+    description: Cree une nouvelle demande d'inspection alimentaire.
+    body:
+      application/json:
+        example: |
+          {
+            "nom_etablissement": "Restaurant Test",
+            "adresse": "123 rue Test",
+            "ville": "Montreal",
+            "date_visite": "2026-05-01",
+            "nom_client": "Tremblay",
+            "prenom_client": "Jean",
+            "description": "Probleme de proprete observe"
+          }
+    responses:
+      201:
+        body:
+          application/json:
+            example: |
+              {
+                "id": 1,
+                "nom_etablissement": "Restaurant Test",
+                "adresse": "123 rue Test",
+                "ville": "Montreal",
+                "date_visite": "2026-05-01",
+                "nom_client": "Tremblay",
+                "prenom_client": "Jean",
+                "description": "Probleme de proprete observe",
+                "date_creation": "2026-04-17 10:30:00"
+              }
+      400:
+        body:
+          application/json:
+            example: |
+              {
+                "erreur": "La demande d'inspection est invalide.",
+                "details": [
+                  {
+                    "champ": "date_visite",
+                    "message": "La date doit respecter le format YYYY-MM-DD."
+                  }
+                ]
+  /{id}:
+    uriParameters:
+      id:
+        type: integer
+        example: 1
+    delete:
+      description: Supprime une demande d'inspection existante.
+      responses:
+        204:
+          description: La demande d'inspection a ete supprimee.
+        404:
+          body:
+            application/json:
+              example: |
+                {
+                  "erreur": "Demande d'inspection introuvable."
+                }
+
+/api/contrevenants/{id}:
+  uriParameters:
+    id:
+      type: integer
+      example: 123
+  put:
+    description: Renomme un contrevenant et toutes ses contraventions.
+    headers:
+      Authorization:
+        type: string
+        required: true
+        example: Basic YWRtaW46YWRtaW4xMjM=
+    body:
+      application/json:
+        example: |
+          {
+            "nom": "Nouveau nom de l'etablissement"
+          }
+    responses:
+      200:
+        body:
+          application/json:
+            example: |
+              {
+                "id": 123,
+                "ancien_nom": "Ancien nom",
+                "nouveau_nom": "Nouveau nom de l'etablissement",
+                "contraventions_mises_a_jour": 4
+              }
+      400:
+        body:
+          application/json:
+            example: |
+              {
+                "erreur": "Le champ nom est obligatoire."
+              }
+      404:
+        body:
+          application/json:
+            example: |
+              {
+                "erreur": "Contrevenant introuvable."
+              }
+      401:
+        body:
+          application/json:
+            example: |
+              {
+                "erreur": "Authentification requise."
+              }
+  delete:
+    description: Supprime toutes les contraventions d'un contrevenant.
+    headers:
+      Authorization:
+        type: string
+        required: true
+        example: Basic YWRtaW46YWRtaW4xMjM=
+    responses:
+      200:
+        body:
+          application/json:
+            example: |
+              {
+                "id": 123,
+                "nom": "Nouveau nom de l'etablissement",
+                "contraventions_supprimees": 4,
+                "supprime": true
+              }
+      404:
+        body:
+          application/json:
+            example: |
+              {
+                "erreur": "Contrevenant introuvable."
+              }
+      401:
+        body:
+          application/json:
+            example: |
+              {
+                "erreur": "Authentification requise."
+              }

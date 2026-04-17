@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block titre %}Documentation API | Inspections alimentaires{% endblock %}
+
+{% block contenu %}
+  <section class="content-panel p-4 p-lg-5 mb-4">
+    <p class="eyebrow mb-2">A4</p>
+    <h1 class="h2 mb-3">Documentation de l'endpoint /contrevenants</h1>
+    <p class="mb-0 text-secondary">
+      Cette page expose le contrat REST par plage de dates et le source RAML
+      utilise pour documenter l'API.
+    </p>
+  </section>
+
+  <section aria-labelledby="resume-api" class="content-panel p-4 p-lg-5 mb-4">
+    <h2 id="resume-api" class="h3 mb-4">Resume</h2>
+    <dl class="row mb-0">
+      <dt class="col-sm-3">Route</dt>
+      <dd class="col-sm-9"><code>GET /contrevenants?du=YYYY-MM-DD&au=YYYY-MM-DD</code></dd>
+      <dt class="col-sm-3">Succes</dt>
+      <dd class="col-sm-9"><code>200</code> avec un tableau JSON de contraventions</dd>
+      <dt class="col-sm-3">Erreurs</dt>
+      <dd class="col-sm-9"><code>400</code> si les dates sont absentes ou invalides</dd>
+      <dt class="col-sm-3">Exemple</dt>
+      <dd class="col-sm-9"><code>/contrevenants?du=2022-01-01&amp;au=2024-12-31</code></dd>
+    </dl>
+  </section>
+
+  <section aria-labelledby="source-raml" class="content-panel p-4">
+    <h2 id="source-raml" class="h3 mb-4">Source RAML</h2>
+    <pre class="raml-block mb-0"><code>{{ contenu_raml }}</code></pre>
+  </section>
+{% endblock %}
