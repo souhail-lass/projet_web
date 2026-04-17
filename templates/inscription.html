@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+
+{% block titre %}Inscription | Inspections alimentaires{% endblock %}
+
+{% block contenu %}
+  <section class="hero-panel p-4 p-lg-5 mb-4">
+    <p class="eyebrow mb-2">E2</p>
+    <h1 class="display-6 mb-3">Creer un profil de surveillance</h1>
+    <p class="lead mb-0">
+      Inscrivez-vous pour suivre des etablissements et gerer votre photo de
+      profil dans l'espace membre.
+    </p>
+  </section>
+
+  <section class="content-panel p-4 p-lg-5 auth-panel" aria-labelledby="titre-inscription">
+    <div class="d-flex flex-column flex-lg-row gap-3 align-items-lg-end mb-4">
+      <div>
+        <p class="eyebrow mb-2">Compte utilisateur</p>
+        <h2 id="titre-inscription" class="h3 mb-0">Formulaire d'inscription</h2>
+      </div>
+      <p class="text-secondary mb-0">
+        La creation du compte appelle directement <code>POST /api/utilisateurs</code>.
+      </p>
+    </div>
+    <form id="registration-form" novalidate>
+      <div class="row g-3">
+        <div class="col-12">
+          <label class="form-label" for="registration-name">Nom complet</label>
+          <input
+            class="form-control"
+            id="registration-name"
+            name="nom_complet"
+            type="text"
+            autocomplete="name"
+            required
+          >
+        </div>
+        <div class="col-12 col-lg-6">
+          <label class="form-label" for="registration-email">Courriel</label>
+          <input
+            class="form-control"
+            id="registration-email"
+            name="courriel"
+            type="email"
+            autocomplete="email"
+            required
+          >
+        </div>
+        <div class="col-12 col-lg-6">
+          <label class="form-label" for="registration-password">Mot de passe</label>
+          <input
+            class="form-control"
+            id="registration-password"
+            name="mot_de_passe"
+            type="password"
+            minlength="8"
+            autocomplete="new-password"
+            required
+          >
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="registration-watchlist-select">
+            Etablissements a surveiller
+          </label>
+          <select
+            class="form-select registration-watchlist-select"
+            id="registration-watchlist-select"
+            name="etablissements_surveilles"
+            multiple
+            size="12"
+          >
+            <option value="" disabled>Chargement des etablissements...</option>
+          </select>
+          <p class="small text-secondary mt-2 mb-0">
+            Faites defiler la liste puis utilisez Ctrl ou Cmd pour selectionner
+            plusieurs etablissements. Vous pourrez modifier cette liste plus
+            tard depuis votre profil.
+          </p>
+        </div>
+      </div>
+      <div class="d-flex flex-column flex-sm-row gap-3 mt-4">
+        <button class="btn btn-dark px-4" type="submit">Creer le compte</button>
+        <a class="btn btn-outline-dark px-4" href="{{ url_for('page_connexion') }}">
+          J'ai deja un compte
+        </a>
+      </div>
+    </form>
+    <div
+      id="registration-feedback"
+      class="mt-4"
+      aria-live="polite"
+      aria-atomic="true"
+    ></div>
+  </section>
+{% endblock %}

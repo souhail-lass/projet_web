@@ -2,6 +2,15 @@
 
 import sqlite3
 
+
+class CourrielUtilisateurExistantError(Exception):
+    """Signale qu'un courriel utilisateur existe deja."""
+
+
+class SurveillanceExistanteError(Exception):
+    """Signale qu'un etablissement est deja surveille."""
+
+
 CHAMPS_RECHERCHE = {
     "nom": "etablissement_nom",
     "proprietaire": "proprietaire",
@@ -44,9 +53,44 @@ CHAMPS_CONTREVENANT = (
     "nom_modifie",
     "supprime",
 )
+CHAMPS_UTILISATEUR = (
+    "id",
+    "nom_complet",
+    "courriel",
+    "date_creation",
+)
+CHAMPS_UTILISATEUR_AUTH = (
+    "id",
+    "nom_complet",
+    "courriel",
+    "mot_de_passe",
+)
+CHAMPS_PROFIL_UTILISATEUR = (
+    "id",
+    "nom_complet",
+    "courriel",
+    "date_creation",
+    "photo_profil",
+    "photo_type",
+)
+CHAMPS_SURVEILLANCE = (
+    "id",
+    "nom_etablissement",
+)
+CHAMPS_DESABONNEMENT = (
+    "token",
+    "utilisateur_id",
+    "nom_etablissement",
+    "surveillance_id",
+    "nom_complet",
+)
 COLONNES_SQL = ", ".join(CHAMPS_VIOLATION)
 COLONNES_INSPECTION_SQL = ", ".join(CHAMPS_INSPECTION)
 COLONNES_CONTREVENANT_SQL = ", ".join(CHAMPS_CONTREVENANT)
+COLONNES_UTILISATEUR_SQL = ", ".join(CHAMPS_UTILISATEUR)
+COLONNES_UTILISATEUR_AUTH_SQL = ", ".join(CHAMPS_UTILISATEUR_AUTH)
+COLONNES_PROFIL_UTILISATEUR_SQL = ", ".join(CHAMPS_PROFIL_UTILISATEUR)
+COLONNES_SURVEILLANCE_SQL = ", ".join(CHAMPS_SURVEILLANCE)
 TRI_SQL = " ORDER BY date DESC, etablissement_nom COLLATE NOCASE"
 
 
@@ -129,6 +173,114 @@ def construire_requete_inspection():
 def construire_requete_suppression_inspection():
     """Construit la requete SQL supprimant une demande d'inspection."""
     return "DELETE FROM demande_inspection WHERE id = ?"
+
+
+def construire_requete_insertion_utilisateur():
+    """Construit la requete SQL d'insertion d'un profil utilisateur."""
+    return (
+        "INSERT INTO utilisateur (nom_complet, courriel, mot_de_passe) "
+        "VALUES (?, ?, ?)"
+    )
+
+
+def construire_requete_insertion_surveillance():
+    """Construit la requete SQL d'insertion d'une surveillance."""
+    return (
+        "INSERT INTO surveillance (utilisateur_id, nom_etablissement) "
+        "VALUES (?, ?)"
+    )
+
+
+def construire_requete_utilisateur():
+    """Construit la requete SQL chargeant un profil utilisateur."""
+    return f"SELECT {COLONNES_UTILISATEUR_SQL} FROM utilisateur WHERE id = ?"
+
+
+def construire_requete_utilisateur_auth():
+    """Construit la requete SQL d'authentification utilisateur."""
+    return (
+        "SELECT "
+        f"{COLONNES_UTILISATEUR_AUTH_SQL} FROM utilisateur WHERE courriel = ?"
+    )
+
+
+def construire_requete_profil_utilisateur():
+    """Construit la requete SQL chargeant un profil complet."""
+    return (
+        "SELECT "
+        f"{COLONNES_PROFIL_UTILISATEUR_SQL} FROM utilisateur WHERE id = ?"
+    )
+
+
+def construire_requete_surveillances():
+    """Construit la requete SQL listant les etablissements surveilles."""
+    return (
+        "SELECT nom_etablissement FROM surveillance WHERE utilisateur_id = ? "
+        "ORDER BY id"
+    )
+
+
+def construire_requete_surveillances_detail():
+    """Construit la requete SQL listant les surveillances detaillees."""
+    return (
+        "SELECT "
+        f"{COLONNES_SURVEILLANCE_SQL} FROM surveillance "
+        "WHERE utilisateur_id = ? ORDER BY nom_etablissement COLLATE NOCASE"
+    )
+
+
+def construire_requete_nom_etablissement():
+    """Construit la requete SQL cherchant un etablissement exact."""
+    return (
+        "SELECT DISTINCT etablissement_nom FROM contravention "
+        "WHERE etablissement_nom = ? COLLATE NOCASE LIMIT 1"
+    )
+
+
+def construire_requete_mise_a_jour_photo():
+    """Construit la requete SQL mettant a jour la photo de profil."""
+    return (
+        "UPDATE utilisateur SET photo_profil = ?, photo_type = ? "
+        "WHERE id = ?"
+    )
+
+
+def construire_requete_suppression_surveillance():
+    """Construit la requete SQL supprimant une surveillance utilisateur."""
+    return "DELETE FROM surveillance WHERE id = ? AND utilisateur_id = ?"
+
+
+def construire_requete_insertion_token_desabonnement():
+    """Construit la requete SQL d'insertion d'un token E4."""
+    return (
+        "INSERT INTO token_desabonnement (token, utilisateur_id, "
+        "nom_etablissement) VALUES (?, ?, ?)"
+    )
+
+
+def construire_requete_suppression_tokens_desabonnement():
+    """Construit la requete SQL supprimant les tokens E4 obsoletes."""
+    return (
+        "DELETE FROM token_desabonnement WHERE utilisateur_id = ? "
+        "AND nom_etablissement = ?"
+    )
+
+
+def construire_requete_desabonnement():
+    """Construit la requete SQL chargeant le contexte d'un desabonnement."""
+    return (
+        "SELECT token_desabonnement.token, "
+        "token_desabonnement.utilisateur_id, "
+        "token_desabonnement.nom_etablissement, "
+        "surveillance.id AS surveillance_id, utilisateur.nom_complet "
+        "FROM token_desabonnement JOIN utilisateur ON utilisateur.id = "
+        "token_desabonnement.utilisateur_id LEFT JOIN surveillance ON "
+        "surveillance.utilisateur_id = token_desabonnement.utilisateur_id "
+        "AND surveillance.nom_etablissement = "
+        "token_desabonnement.nom_etablissement COLLATE NOCASE WHERE "
+        "token_desabonnement.token = ? AND "
+        "token_desabonnement.nom_etablissement = ? COLLATE NOCASE"
+    )
 
 
 def construire_requete_contrevenant():
@@ -246,14 +398,38 @@ def creer_indexs_contrevenants(connexion):
     )
 
 
+def creer_table_tokens_desabonnement(connexion):
+    """Cree la table E4 des tokens de desabonnement si absente."""
+    connexion.execute(
+        "CREATE TABLE IF NOT EXISTS token_desabonnement ("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+        "token TEXT NOT NULL UNIQUE, "
+        "utilisateur_id INTEGER NOT NULL, "
+        "nom_etablissement TEXT NOT NULL, "
+        "date_creation TEXT NOT NULL DEFAULT (datetime('now')), "
+        "FOREIGN KEY (utilisateur_id) REFERENCES utilisateur(id) "
+        "ON DELETE CASCADE, UNIQUE(utilisateur_id, nom_etablissement))"
+    )
+
+
+def creer_indexs_tokens_desabonnement(connexion):
+    """Cree les index E4 si la base n'est pas encore migree."""
+    connexion.execute(
+        "CREATE INDEX IF NOT EXISTS idx_token_desabonnement_token "
+        "ON token_desabonnement(token)"
+    )
+
+
 def assurer_schema_contrevenants(chemin_db):
-    """Applique la migration D3 sur la base existante si necessaire."""
+    """Applique les migrations applicatives requises sur la base."""
     connexion = ouvrir_connexion(chemin_db)
     try:
         assurer_colonnes_contrevenants(connexion)
         initialiser_nom_source(connexion)
         initialiser_business_id_reference(connexion)
         creer_indexs_contrevenants(connexion)
+        creer_table_tokens_desabonnement(connexion)
+        creer_indexs_tokens_desabonnement(connexion)
         connexion.commit()
     except RuntimeError as exc:
         connexion.rollback()
@@ -308,6 +484,42 @@ def convertir_inspection(ligne):
 def convertir_contrevenant(ligne):
     """Transforme une ligne SQLite en contrevenant serialisable."""
     return {champ: ligne[champ] for champ in CHAMPS_CONTREVENANT}
+
+
+def convertir_utilisateur(ligne, etablissements):
+    """Transforme une ligne SQLite en profil utilisateur serialisable."""
+    utilisateur = {champ: ligne[champ] for champ in CHAMPS_UTILISATEUR}
+    utilisateur["etablissements_surveilles"] = etablissements
+    return utilisateur
+
+
+def convertir_surveillance(ligne):
+    """Transforme une ligne SQLite en surveillance serialisable."""
+    return {champ: ligne[champ] for champ in CHAMPS_SURVEILLANCE}
+
+
+def convertir_surveillances(lignes):
+    """Transforme plusieurs lignes SQLite en surveillances detaillees."""
+    return [convertir_surveillance(ligne) for ligne in lignes]
+
+
+def convertir_utilisateur_auth(ligne):
+    """Transforme une ligne SQLite en utilisateur d'authentification."""
+    return {champ: ligne[champ] for champ in CHAMPS_UTILISATEUR_AUTH}
+
+
+def convertir_profil_utilisateur(ligne, surveillances):
+    """Transforme une ligne SQLite en profil complet serialisable."""
+    profil = {champ: ligne[champ] for champ in CHAMPS_PROFIL_UTILISATEUR}
+    profil["surveillances"] = surveillances
+    return profil
+
+
+def convertir_desabonnement(ligne):
+    """Transforme une ligne SQLite en contexte de desabonnement."""
+    if ligne is None:
+        return None
+    return {champ: ligne[champ] for champ in CHAMPS_DESABONNEMENT}
 
 
 def inserer_demande_inspection(connexion, inspection):
@@ -374,6 +586,281 @@ def supprimer_demande_inspection(chemin_db, inspection_id):
     except RuntimeError as exc:
         connexion.rollback()
         raise RuntimeError("La suppression de la demande a echoue.") from exc
+    finally:
+        connexion.close()
+
+
+def inserer_utilisateur(connexion, utilisateur):
+    """Insere un utilisateur et retourne son identifiant."""
+    parametres = (
+        utilisateur["nom_complet"],
+        utilisateur["courriel"],
+        utilisateur["mot_de_passe"],
+    )
+    try:
+        curseur = connexion.execute(
+            construire_requete_insertion_utilisateur(), parametres
+        )
+    except sqlite3.IntegrityError as exc:
+        if "courriel" in str(exc).lower():
+            raise CourrielUtilisateurExistantError(
+                "Le courriel existe deja."
+            ) from exc
+        raise RuntimeError("La creation du profil a echoue.") from exc
+    except sqlite3.Error as exc:
+        raise RuntimeError("La creation du profil a echoue.") from exc
+    return curseur.lastrowid
+
+
+def inserer_surveillances(connexion, utilisateur_id, etablissements):
+    """Insere la liste de surveillance d'un utilisateur."""
+    requete = construire_requete_insertion_surveillance()
+    for nom in etablissements:
+        try:
+            connexion.execute(requete, (utilisateur_id, nom))
+        except sqlite3.Error as exc:
+            raise RuntimeError("La creation du profil a echoue.") from exc
+
+
+def charger_utilisateur(connexion, utilisateur_id):
+    """Charge un profil utilisateur a partir de son identifiant."""
+    try:
+        return connexion.execute(
+            construire_requete_utilisateur(), (utilisateur_id,)
+        ).fetchone()
+    except sqlite3.Error as exc:
+        raise RuntimeError("La lecture du profil a echoue.") from exc
+
+
+def charger_surveillances(connexion, utilisateur_id):
+    """Charge les etablissements surveilles d'un utilisateur."""
+    try:
+        lignes = connexion.execute(
+            construire_requete_surveillances(), (utilisateur_id,)
+        ).fetchall()
+    except sqlite3.Error as exc:
+        raise RuntimeError("La lecture du profil a echoue.") from exc
+    return [ligne["nom_etablissement"] for ligne in lignes]
+
+
+def charger_utilisateur_authentification(chemin_db, courriel):
+    """Charge un utilisateur pour verifier ses identifiants."""
+    connexion = ouvrir_connexion(chemin_db)
+    try:
+        ligne = connexion.execute(
+            construire_requete_utilisateur_auth(), (courriel,)
+        ).fetchone()
+        return convertir_utilisateur_auth(ligne) if ligne else None
+    except sqlite3.Error as exc:
+        raise RuntimeError("La lecture du profil a echoue.") from exc
+    finally:
+        connexion.close()
+
+
+def charger_surveillances_detail(connexion, utilisateur_id):
+    """Charge les surveillances detaillees d'un utilisateur."""
+    try:
+        lignes = connexion.execute(
+            construire_requete_surveillances_detail(), (utilisateur_id,)
+        ).fetchall()
+    except sqlite3.Error as exc:
+        raise RuntimeError("La lecture du profil a echoue.") from exc
+    return convertir_surveillances(lignes)
+
+
+def charger_profil_utilisateur(chemin_db, utilisateur_id):
+    """Charge le profil complet d'un utilisateur."""
+    connexion = ouvrir_connexion(chemin_db)
+    try:
+        ligne = connexion.execute(
+            construire_requete_profil_utilisateur(), (utilisateur_id,)
+        ).fetchone()
+        if ligne is None:
+            return None
+        surveillances = charger_surveillances_detail(connexion, utilisateur_id)
+        return convertir_profil_utilisateur(ligne, surveillances)
+    except sqlite3.Error as exc:
+        raise RuntimeError("La lecture du profil a echoue.") from exc
+    finally:
+        connexion.close()
+
+
+def charger_nom_etablissement(connexion, nom_etablissement):
+    """Charge le nom canonique d'un etablissement s'il existe."""
+    try:
+        ligne = connexion.execute(
+            construire_requete_nom_etablissement(), (nom_etablissement,)
+        ).fetchone()
+    except sqlite3.Error as exc:
+        raise RuntimeError("La lecture des donnees a echoue.") from exc
+    return ligne["etablissement_nom"] if ligne else None
+
+
+def supprimer_tokens_desabonnement_connexion(
+    connexion, utilisateur_id, nom_etablissement
+):
+    """Supprime les tokens E4 d'un utilisateur pour un etablissement."""
+    connexion.execute(
+        construire_requete_suppression_tokens_desabonnement(),
+        (utilisateur_id, nom_etablissement),
+    )
+
+
+def inserer_token_desabonnement_connexion(
+    connexion, token, utilisateur_id, nom_etablissement
+):
+    """Insere un token E4 pour un utilisateur et un etablissement."""
+    connexion.execute(
+        construire_requete_insertion_token_desabonnement(),
+        (token, utilisateur_id, nom_etablissement),
+    )
+
+
+def remplacer_token_desabonnement_connexion(
+    connexion, token, utilisateur_id, nom_etablissement
+):
+    """Remplace le token E4 actif d'un utilisateur pour un etablissement."""
+    try:
+        supprimer_tokens_desabonnement_connexion(
+            connexion, utilisateur_id, nom_etablissement
+        )
+        inserer_token_desabonnement_connexion(
+            connexion, token, utilisateur_id, nom_etablissement
+        )
+    except sqlite3.Error as exc:
+        raise RuntimeError("La creation du token a echoue.") from exc
+
+
+def charger_desabonnement(chemin_db, token, nom_etablissement):
+    """Charge le contexte d'un lien de desabonnement E4."""
+    connexion = ouvrir_connexion(chemin_db)
+    try:
+        ligne = connexion.execute(
+            construire_requete_desabonnement(), (token, nom_etablissement)
+        ).fetchone()
+        return convertir_desabonnement(ligne)
+    except sqlite3.Error as exc:
+        raise RuntimeError("La lecture du desabonnement a echoue.") from exc
+    finally:
+        connexion.close()
+
+
+def inserer_surveillance(connexion, utilisateur_id, nom_etablissement):
+    """Insere une surveillance et retourne son identifiant."""
+    requete = construire_requete_insertion_surveillance()
+    try:
+        curseur = connexion.execute(
+            requete, (utilisateur_id, nom_etablissement)
+        )
+    except sqlite3.IntegrityError as exc:
+        raise SurveillanceExistanteError(
+            "Etablissement deja surveille."
+        ) from exc
+    except sqlite3.Error as exc:
+        raise RuntimeError("La creation de la surveillance a echoue.") from exc
+    return curseur.lastrowid
+
+
+def charger_surveillance(connexion, surveillance_id, utilisateur_id):
+    """Charge une surveillance appartenant a un utilisateur."""
+    requete = (
+        f"SELECT {COLONNES_SURVEILLANCE_SQL} FROM surveillance "
+        "WHERE id = ? AND utilisateur_id = ?"
+    )
+    try:
+        ligne = connexion.execute(
+            requete, (surveillance_id, utilisateur_id)
+        ).fetchone()
+    except sqlite3.Error as exc:
+        raise RuntimeError("La lecture du profil a echoue.") from exc
+    return convertir_surveillance(ligne) if ligne else None
+
+
+def creer_surveillance(chemin_db, utilisateur_id, nom_etablissement):
+    """Ajoute un etablissement a la surveillance d'un utilisateur."""
+    connexion = ouvrir_connexion(chemin_db)
+    try:
+        nom = charger_nom_etablissement(connexion, nom_etablissement)
+        if nom is None:
+            return None
+        surveillance_id = inserer_surveillance(connexion, utilisateur_id, nom)
+        surveillance = charger_surveillance(connexion, surveillance_id,
+                                            utilisateur_id)
+        connexion.commit()
+        return surveillance
+    except SurveillanceExistanteError:
+        connexion.rollback()
+        raise
+    except RuntimeError as exc:
+        connexion.rollback()
+        raise RuntimeError("La creation de la surveillance a echoue.") from exc
+    finally:
+        connexion.close()
+
+
+def supprimer_surveillance(chemin_db, utilisateur_id, surveillance_id):
+    """Supprime une surveillance appartenant a un utilisateur."""
+    connexion = ouvrir_connexion(chemin_db)
+    try:
+        surveillance = charger_surveillance(connexion, surveillance_id,
+                                            utilisateur_id)
+        if surveillance is None:
+            connexion.rollback()
+            return False
+        curseur = connexion.execute(
+            construire_requete_suppression_surveillance(),
+            (surveillance_id, utilisateur_id),
+        )
+        supprimer_tokens_desabonnement_connexion(
+            connexion, utilisateur_id, surveillance["nom_etablissement"]
+        )
+        connexion.commit()
+        return curseur.rowcount > 0
+    except sqlite3.Error as exc:
+        connexion.rollback()
+        raise RuntimeError(
+            "La suppression de la surveillance a echoue."
+        ) from exc
+    finally:
+        connexion.close()
+
+
+def mettre_a_jour_photo_profil(chemin_db, utilisateur_id, contenu, photo_type):
+    """Met a jour la photo de profil d'un utilisateur."""
+    connexion = ouvrir_connexion(chemin_db)
+    try:
+        curseur = connexion.execute(
+            construire_requete_mise_a_jour_photo(),
+            (contenu, photo_type, utilisateur_id),
+        )
+        connexion.commit()
+        return curseur.rowcount > 0
+    except sqlite3.Error as exc:
+        connexion.rollback()
+        raise RuntimeError("La mise a jour de la photo a echoue.") from exc
+    finally:
+        connexion.close()
+
+
+def creer_utilisateur(chemin_db, utilisateur):
+    """Insere un profil utilisateur et retourne la ressource creee."""
+    connexion = ouvrir_connexion(chemin_db)
+    try:
+        utilisateur_id = inserer_utilisateur(connexion, utilisateur)
+        inserer_surveillances(connexion, utilisateur_id,
+                              utilisateur["etablissements_surveilles"])
+        ligne = charger_utilisateur(connexion, utilisateur_id)
+        etablissements = charger_surveillances(connexion, utilisateur_id)
+        if ligne is None:
+            raise RuntimeError("La creation du profil a echoue.")
+        connexion.commit()
+        return convertir_utilisateur(ligne, etablissements)
+    except CourrielUtilisateurExistantError:
+        connexion.rollback()
+        raise
+    except RuntimeError as exc:
+        connexion.rollback()
+        raise RuntimeError("La creation du profil a echoue.") from exc
     finally:
         connexion.close()
 

@@ -4,6 +4,12 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block titre %}Inspections alimentaires{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,700&family=Public+Sans:wght@400;500;600;700&display=swap"
+    >
     <link
       rel="stylesheet"
       href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/css/bootstrap.min.css"
@@ -13,13 +19,14 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   </head>
   <body class="site-body">
-    <header class="border-bottom border-dark-subtle">
-      <nav class="navbar navbar-expand-lg">
-        <div class="container py-3">
-          <a class="navbar-brand site-brand" href="{{ url_for('page_accueil') }}">
-            Montreal Sans Fard
+    <header class="site-header">
+      <div class="container site-shell">
+        <nav class="site-nav py-3 py-lg-4" aria-label="Navigation principale">
+          <a class="site-brand" href="{{ url_for('page_accueil') }}">
+            <span class="site-brand-kicker">Surveillance alimentaire</span>
+            <span class="site-brand-name">Montreal Sans Fard</span>
           </a>
-          <div class="navbar-nav ms-auto">
+          <div class="site-nav-links">
             <a
               class="nav-link {% if section == 'accueil' %}active{% endif %}"
               href="{{ url_for('page_accueil') }}"
@@ -38,14 +45,38 @@
             >
               Plainte
             </a>
+            {% if session.get('utilisateur_id') %}
+              <a
+                class="nav-link {% if section == 'profil' %}active{% endif %}"
+                href="{{ url_for('page_profil') }}"
+              >
+                Profil
+              </a>
+              <a class="nav-link" href="{{ url_for('deconnecter_utilisateur') }}">
+                Deconnexion
+              </a>
+            {% else %}
+              <a
+                class="nav-link {% if section == 'inscription' %}active{% endif %}"
+                href="{{ url_for('page_inscription') }}"
+              >
+                Inscription
+              </a>
+              <a
+                class="nav-link {% if section == 'connexion' %}active{% endif %}"
+                href="{{ url_for('page_connexion') }}"
+              >
+                Connexion
+              </a>
+            {% endif %}
           </div>
-        </div>
-      </nav>
+        </nav>
+      </div>
     </header>
-    <main class="container py-4 py-lg-5">
+    <main class="container site-shell site-main py-4 py-lg-5">
       {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
-          <section class="mb-4" aria-label="Messages">
+          <section class="flash-stack mb-4" aria-label="Messages">
             {% for categorie, message in messages %}
               <div class="alert alert-{{ categorie }}" role="alert">
                 {{ message }}
@@ -56,9 +87,12 @@
       {% endwith %}
       {% block contenu %}{% endblock %}
     </main>
-    <footer class="border-top border-dark-subtle">
-      <div class="container py-4 text-secondary small">
-        Donnees ouvertes de la Ville de Montreal et interface Flask.
+    <footer class="site-footer">
+      <div class="container site-shell py-4">
+        <p class="mb-1">Donnees ouvertes de la Ville de Montreal.</p>
+        <p class="mb-0 text-secondary small">
+          Application Flask de consultation, signalement et surveillance.
+        </p>
       </div>
     </footer>
     <script

@@ -18,6 +18,9 @@ database:
 donnees:
   url: string            # CSV download URL for Montréal open data
 
+application:
+  base_url: string       # Public base URL used in E4 unsubscribe emails
+
 twitter:
   api_key: string        # Twitter API v2 key (B2)
   api_secret: string     # Twitter API v2 secret

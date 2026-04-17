@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+
+{% block titre %}Profil | Inspections alimentaires{% endblock %}
+
+{% block contenu %}
+  <section class="hero-panel p-4 p-lg-5 mb-4">
+    <p class="eyebrow mb-2">E2</p>
+    <h1 class="display-6 mb-3">{{ profil.nom_complet }}</h1>
+    <p class="lead mb-1">{{ profil.courriel }}</p>
+    <p class="mb-0 text-secondary">
+      {{ profil.surveillances|length }} etablissement(s) surveille(s) depuis
+      {{ profil.date_creation }}.
+    </p>
+  </section>
+
+  <div class="row g-4">
+    <section class="col-12 col-xl-4">
+      <div class="content-panel p-4 h-100" aria-labelledby="titre-photo-profil">
+        <div class="d-flex justify-content-between align-items-start gap-3 mb-4">
+          <div>
+            <p class="eyebrow mb-2">Photo</p>
+            <h2 id="titre-photo-profil" class="h3 mb-0">Photo de profil</h2>
+          </div>
+          <a class="btn btn-outline-dark btn-sm" href="{{ url_for('deconnecter_utilisateur') }}">
+            Deconnexion
+          </a>
+        </div>
+        <div class="profile-photo-frame mb-4">
+          {% if profil.photo_source %}
+            <img
+              class="profile-photo"
+              src="{{ profil.photo_source }}"
+              alt="Photo de profil de {{ profil.nom_complet }}"
+            >
+          {% else %}
+            <div class="profile-avatar-placeholder" aria-hidden="true">
+              {{ profil.initiales }}
+            </div>
+          {% endif %}
+        </div>
+        <form
+          id="profile-photo-form"
+          action="{{ url_for('televerser_photo_profil') }}"
+          method="post"
+          enctype="multipart/form-data"
+          novalidate
+        >
+          <label class="form-label" for="profile-photo-input">
+            Televerser une nouvelle photo
+          </label>
+          <input
+            class="form-control"
+            id="profile-photo-input"
+            name="photo_profil"
+            type="file"
+            accept="image/jpeg,image/png"
+            required
+          >
+          <button class="btn btn-dark mt-3" type="submit">
+            Enregistrer la photo
+          </button>
+        </form>
+        <div
+          id="profile-photo-feedback"
+          class="mt-3"
+          aria-live="polite"
+          aria-atomic="true"
+        ></div>
+      </div>
+    </section>
+
+    <section class="col-12 col-xl-8">
+      <div class="content-panel p-4 h-100" aria-labelledby="titre-surveillance">
+        <div class="d-flex flex-column flex-lg-row gap-3 align-items-lg-end mb-4">
+          <div>
+            <p class="eyebrow mb-2">Surveillance</p>
+            <h2 id="titre-surveillance" class="h3 mb-0">
+              Etablissements suivis
+            </h2>
+          </div>
+          <p class="text-secondary mb-0">
+            Ajoutez ou retirez des etablissements sans recharger la page.
+          </p>
+        </div>
+        <form id="watchlist-form" class="watchlist-form" novalidate>
+          <label class="form-label" for="watchlist-input">
+            Ajouter un etablissement
+          </label>
+          <div class="d-flex flex-column flex-lg-row gap-3">
+            <input
+              class="form-control"
+              id="watchlist-input"
+              name="nom_etablissement"
+              type="text"
+              list="watchlist-options"
+              placeholder="Commencez a taper un nom d'etablissement"
+              required
+            >
+            <button class="btn btn-dark px-4" type="submit">Ajouter</button>
+          </div>
+          <datalist id="watchlist-options"></datalist>
+        </form>
+        <div
+          id="watchlist-feedback"
+          class="mt-3"
+          aria-live="polite"
+          aria-atomic="true"
+        ></div>
+        <p
+          id="watchlist-empty"
+          class="text-secondary mt-4 mb-0{% if profil.surveillances %} d-none{% endif %}"
+        >
+          Aucun etablissement surveille pour le moment.
+        </p>
+        <ul id="watchlist-list" class="watchlist-list mt-4">
+          {% for surveillance in profil.surveillances %}
+            <li class="watchlist-item" data-surveillance-id="{{ surveillance.id }}">
+              <span class="watchlist-name">{{ surveillance.nom_etablissement }}</span>
+              <button
+                class="btn btn-outline-danger btn-sm watchlist-remove"
+                type="button"
+                data-surveillance-id="{{ surveillance.id }}"
+              >
+                Retirer
+              </button>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </section>
+  </div>
+{% endblock %}

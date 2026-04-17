@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block titre %}Connexion | Inspections alimentaires{% endblock %}
+
+{% block contenu %}
+  <section class="hero-panel p-4 p-lg-5 mb-4">
+    <p class="eyebrow mb-2">E2</p>
+    <h1 class="display-6 mb-3">Acceder a votre profil</h1>
+    <p class="lead mb-0">
+      Connectez-vous pour consulter votre liste de surveillance et gerer votre
+      photo de profil.
+    </p>
+  </section>
+
+  <section class="content-panel p-4 p-lg-5 auth-panel" aria-labelledby="titre-connexion">
+    <div class="d-flex flex-column flex-lg-row gap-3 align-items-lg-end mb-4">
+      <div>
+        <p class="eyebrow mb-2">Session</p>
+        <h2 id="titre-connexion" class="h3 mb-0">Formulaire de connexion</h2>
+      </div>
+      <p class="text-secondary mb-0">
+        Le mot de passe est verifie cote serveur a partir du hash en base de donnees.
+      </p>
+    </div>
+    <form id="login-form" action="{{ url_for('connecter_utilisateur') }}" method="post" novalidate>
+      <div class="row g-3">
+        <div class="col-12">
+          <label class="form-label" for="login-email">Courriel</label>
+          <input
+            class="form-control"
+            id="login-email"
+            name="courriel"
+            type="email"
+            autocomplete="email"
+            required
+          >
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="login-password">Mot de passe</label>
+          <input
+            class="form-control"
+            id="login-password"
+            name="mot_de_passe"
+            type="password"
+            autocomplete="current-password"
+            required
+          >
+        </div>
+      </div>
+      <div class="d-flex flex-column flex-sm-row gap-3 mt-4">
+        <button class="btn btn-dark px-4" type="submit">Se connecter</button>
+        <a class="btn btn-outline-dark px-4" href="{{ url_for('page_inscription') }}">
+          Creer un compte
+        </a>
+      </div>
+    </form>
+    <div
+      id="login-feedback"
+      class="mt-4"
+      aria-live="polite"
+      aria-atomic="true"
+    ></div>
+  </section>
+{% endblock %}

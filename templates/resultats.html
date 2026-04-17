@@ -3,68 +3,129 @@
 {% block titre %}Resultats | Inspections alimentaires{% endblock %}
 
 {% block contenu %}
-  <section class="content-panel p-4 p-lg-5 mb-4">
-    <p class="eyebrow mb-2">Resultats</p>
-    <h1 class="h2 mb-3">{{ resultats|length }} contravention(s) pour {{ type_libelle|lower }}</h1>
-    <p class="mb-0 text-secondary">
-      Recherche effectuee avec la valeur <strong>{{ q }}</strong>.
-    </p>
+  <section class="content-panel page-banner p-4 p-lg-5 mb-4">
+    <div class="page-banner-layout">
+      <div>
+        <p class="eyebrow mb-2">Resultats de recherche</p>
+        <h1 class="display-6 mb-3">
+          Infractions trouvees pour {{ type_libelle|lower }}
+        </h1>
+        <p class="lead mb-0">
+          Requete effectuee avec la valeur <strong>{{ q }}</strong>.
+        </p>
+      </div>
+      <div class="summary-strip">
+        <div class="summary-card">
+          <span class="summary-label">Contraventions</span>
+          <strong>{{ resultats|length }}</strong>
+        </div>
+        <div class="summary-card">
+          <span class="summary-label">Critere</span>
+          <strong>{{ type_libelle }}</strong>
+        </div>
+      </div>
+    </div>
   </section>
 
-  <section aria-labelledby="tableau-resultats" class="content-panel p-4">
-    <div class="d-flex flex-column flex-lg-row gap-3 align-items-lg-center mb-4">
-      <h2 id="tableau-resultats" class="h3 mb-0">Toutes les donnees disponibles</h2>
-      <a class="btn btn-outline-dark ms-lg-auto" href="{{ url_for('page_accueil') }}">
+  <section aria-labelledby="liste-resultats" class="content-panel p-4 p-lg-5">
+    <div class="section-head mb-4">
+      <div>
+        <p class="eyebrow mb-2">Lecture detaillee</p>
+        <h2 id="liste-resultats" class="h3 mb-0">
+          Tableau detaille des contraventions correspondantes
+        </h2>
+      </div>
+      <a class="btn btn-outline-dark" href="{{ url_for('page_accueil') }}">
         Nouvelle recherche
       </a>
     </div>
     {% if resultats %}
       <div class="table-responsive">
-        <table class="table table-hover align-middle result-table">
+        <table class="table data-table violation-table mb-0">
           <thead>
             <tr>
-              <th scope="col">ID</th>
-              <th scope="col">Etablissement ID</th>
-              <th scope="col">Poursuite</th>
-              <th scope="col">Business ID</th>
-              <th scope="col">Etablissement</th>
-              <th scope="col">Proprietaire</th>
-              <th scope="col">Adresse</th>
-              <th scope="col">Ville</th>
               <th scope="col">Date</th>
-              <th scope="col">Date jugement</th>
+              <th scope="col">Infraction</th>
+              <th scope="col">Adresse</th>
               <th scope="col">Statut</th>
-              <th scope="col">Date statut</th>
-              <th scope="col">Categorie</th>
               <th scope="col">Montant</th>
-              <th scope="col">Description</th>
+              <th scope="col">References</th>
             </tr>
           </thead>
           <tbody>
             {% for resultat in resultats %}
               <tr>
-                <td>{{ resultat.id }}</td>
-                <td>{{ resultat.etablissement_id }}</td>
-                <td>{{ resultat.id_poursuite }}</td>
-                <td>{{ resultat.business_id }}</td>
-                <td>{{ resultat.etablissement_nom }}</td>
-                <td>{{ resultat.proprietaire }}</td>
-                <td>{{ resultat.adresse }}</td>
-                <td>{{ resultat.ville }}</td>
-                <td>{{ resultat.date }}</td>
-                <td>{{ resultat.date_jugement }}</td>
-                <td>{{ resultat.statut }}</td>
-                <td>{{ resultat.date_statut }}</td>
-                <td>{{ resultat.categorie }}</td>
-                <td>{{ resultat.montant }}</td>
-                <td class="description-cell">{{ resultat.description }}</td>
+                <td>
+                  <div class="table-value">{{ resultat.date or "Date inconnue" }}</div>
+                </td>
+                <td>
+                  <div class="table-primary">{{ resultat.etablissement_nom }}</div>
+                  <div class="table-secondary">
+                    {{ resultat.description or "Description non precisee." }}
+                  </div>
+                </td>
+                <td>
+                  <div class="table-primary">
+                    {{ resultat.adresse or "Adresse non precisee" }}
+                  </div>
+                  <div class="table-secondary">
+                    {{ resultat.proprietaire or "Proprietaire non precise" }}
+                  </div>
+                  <div class="table-secondary">
+                    {{ resultat.ville or "Ville non precisee" }}
+                  </div>
+                </td>
+                <td>
+                  <div class="chip-stack">
+                    <span class="meta-chip">
+                      {{ resultat.statut or "Statut non precise" }}
+                    </span>
+                    <span class="meta-chip">
+                      {{ resultat.categorie or "Categorie non precisee" }}
+                    </span>
+                  </div>
+                </td>
+                <td>
+                  <div class="table-value">
+                    {% if resultat.montant is not none %}
+                      {{ "%.2f $"|format(resultat.montant) }}
+                    {% else %}
+                      Non precise
+                    {% endif %}
+                  </div>
+                </td>
+                <td>
+                  <div class="table-secondary">ID: {{ resultat.id }}</div>
+                  <div class="table-secondary">
+                    Etablissement: {{ resultat.etablissement_id }}
+                  </div>
+                  <div class="table-secondary">
+                    Poursuite: {{ resultat.id_poursuite or "Non precisee" }}
+                  </div>
+                  <div class="table-secondary">
+                    Business: {{ resultat.business_id or "Non precise" }}
+                  </div>
+                  <div class="table-secondary">
+                    Jugement: {{ resultat.date_jugement or "Non precisee" }}
+                  </div>
+                  <div class="table-secondary">
+                    Date statut: {{ resultat.date_statut or "Non precisee" }}
+                  </div>
+                </td>
               </tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
     {% else %}
-      <p class="mb-0">Aucune contravention ne correspond a cette recherche.</p>
+      <div class="empty-state">
+        <p class="eyebrow mb-2">Aucun resultat</p>
+        <h3 class="h4 mb-2">Aucune contravention ne correspond a cette recherche.</h3>
+        <p class="mb-0 text-secondary">
+          Essayez un autre critere, une orthographe plus large ou revenez a
+          l'accueil pour relancer l'exploration.
+        </p>
+      </div>
     {% endif %}
   </section>
 {% endblock %}

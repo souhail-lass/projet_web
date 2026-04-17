@@ -213,6 +213,172 @@ mediaType: application/json
                   "erreur": "Demande d'inspection introuvable."
                 }
 
+/api/utilisateurs:
+  post:
+    description: Cree un nouveau profil utilisateur.
+    body:
+      application/json:
+        example: |
+          {
+            "nom_complet": "Marie Dupont",
+            "courriel": "marie@example.com",
+            "mot_de_passe": "motdepasse123",
+            "etablissements_surveilles": [
+              "Restaurant A",
+              "Cafe B"
+            ]
+          }
+    responses:
+      201:
+        body:
+          application/json:
+            example: |
+              {
+                "id": 1,
+                "nom_complet": "Marie Dupont",
+                "courriel": "marie@example.com",
+                "date_creation": "2026-04-17 10:30:00",
+                "etablissements_surveilles": [
+                  "Restaurant A",
+                  "Cafe B"
+                ]
+              }
+      400:
+        body:
+          application/json:
+            example: |
+              {
+                "erreur": "Le profil utilisateur est invalide.",
+                "details": [
+                  {
+                    "champ": "courriel",
+                    "message": "Le courriel doit etre valide."
+                  }
+                ]
+              }
+      409:
+        body:
+          application/json:
+            example: |
+              {
+                "erreur": "Un utilisateur avec ce courriel existe deja."
+              }
+
+/desabonnement:
+  get:
+    description: Affiche une page HTML pour confirmer un desabonnement E4.
+    queryParameters:
+      token:
+        type: string
+        required: true
+        example: abc123token
+      etablissement:
+        type: string
+        required: true
+        example: Restaurant A
+    responses:
+      200:
+        body:
+          text/html:
+            example: |
+              <!doctype html>
+              <html lang="fr">
+                <body>
+                  <h1>Confirmer le desabonnement</h1>
+                </body>
+              </html>
+      404:
+        body:
+          text/html:
+            example: |
+              <!doctype html>
+              <html lang="fr">
+                <body>
+                  <p>Le lien de desabonnement est invalide ou expire.</p>
+                </body>
+              </html>
+
+/api/surveillances:
+  post:
+    description: Ajoute un etablissement a la liste de surveillance du profil connecte.
+    body:
+      application/json:
+        example: |
+          {
+            "nom_etablissement": "Restaurant A"
+          }
+    responses:
+      201:
+        body:
+          application/json:
+            example: |
+              {
+                "id": 3,
+                "nom_etablissement": "Restaurant A"
+              }
+      400:
+        body:
+          application/json:
+            example: |
+              {
+                "erreur": "Le nom de l'etablissement est obligatoire."
+              }
+      401:
+        body:
+          application/json:
+            example: |
+              {
+                "erreur": "Connexion requise."
+              }
+      404:
+        body:
+          application/json:
+            example: |
+              {
+                "erreur": "Etablissement introuvable."
+              }
+      409:
+        body:
+          application/json:
+            example: |
+              {
+                "erreur": "Cet etablissement est deja surveille."
+              }
+
+/api/surveillance/{id}:
+  uriParameters:
+    id:
+      type: integer
+      example: 3
+  delete:
+    description: Supprime une surveillance via session ou lien E4 valide.
+    queryParameters:
+      token:
+        type: string
+        required: false
+        example: abc123token
+      etablissement:
+        type: string
+        required: false
+        example: Restaurant A
+    responses:
+      204:
+        description: La surveillance a ete supprimee.
+      401:
+        body:
+          application/json:
+            example: |
+              {
+                "erreur": "Connexion requise."
+              }
+      404:
+        body:
+          application/json:
+            example: |
+              {
+                "erreur": "Surveillance introuvable."
+              }
+
 /api/contrevenants/{id}:
   uriParameters:
     id:

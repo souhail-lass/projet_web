@@ -4,10 +4,12 @@ import csv
 from email.message import EmailMessage
 from io import StringIO
 from pathlib import Path
+from secrets import token_urlsafe
 import smtplib
 import sqlite3
 import ssl
 import sys
+from urllib.parse import quote
 
 try:
     import requests
@@ -17,6 +19,7 @@ except Exception as exc:
     sys.exit(1)
 
 from db import assurer_schema_contrevenants
+from db import remplacer_token_desabonnement_connexion
 
 CONFIG_PATH = Path(__file__).resolve().with_name("config.yaml")
 COLONNES_REQUISES = {
@@ -36,6 +39,15 @@ COLONNES_REQUISES = {
 }
 
 
+def lire_base_url_application(config):
+    """Charge l'URL publique optionnelle de l'application."""
+    section = config.get("application") or {}
+    if not isinstance(section, dict):
+        raise ValueError("La configuration application est invalide.")
+    valeur = section.get("base_url") or ""
+    return str(valeur).strip().rstrip("/")
+
+
 def charger_configuration_courriel(config):
     """Charge la configuration d'envoi de courriel."""
     try:
@@ -46,6 +58,7 @@ def charger_configuration_courriel(config):
             "expediteur": section["expediteur"],
             "mot_de_passe": section["mot_de_passe"],
             "destinataire": section["destinataire"],
+            "base_url": lire_base_url_application(config),
         }
     except (KeyError, TypeError, ValueError) as exc:
         raise ValueError("La configuration courriel est invalide.") from exc
@@ -131,6 +144,36 @@ def creer_contravention(ligne, etablissement_id):
         "statut": normaliser_valeur(ligne.get("statut")),
         "date_statut": normaliser_valeur(ligne.get("date_statut")),
         "categorie": normaliser_valeur(ligne.get("categorie")),
+    }
+
+
+def creer_resume_violation(contravention):
+    """Construit un resume de violation reutilisable pour les courriels."""
+    return {
+        "id_poursuite": contravention["id_poursuite"],
+        "business_id": contravention["business_id"],
+        "date": contravention["date"],
+        "description": contravention["description"],
+        "adresse": contravention["adresse"],
+        "etablissement_nom": contravention["etablissement_nom"],
+        "montant": contravention["montant"],
+        "proprietaire": contravention["proprietaire"],
+        "ville": contravention["ville"],
+    }
+
+
+def creer_resume_violation_ligne(ligne):
+    """Transforme une ligne SQLite en resume de violation."""
+    return {
+        "id_poursuite": ligne[0],
+        "business_id": ligne[1],
+        "date": ligne[2],
+        "description": ligne[3],
+        "adresse": ligne[4],
+        "etablissement_nom": ligne[5],
+        "montant": ligne[6],
+        "proprietaire": ligne[7],
+        "ville": ligne[8],
     }
 
 
@@ -287,16 +330,9 @@ def mettre_a_jour_business_id_reference(connexion, etablissement, business_id):
     etablissement["business_id_reference"] = business_id
 
 
-def inserer_contravention(connexion, contravention):
-    """Insere une contravention dans la base de donnees."""
-    requete = (
-        "INSERT INTO contravention ("
-        "etablissement_id, id_poursuite, business_id, date, description, "
-        "adresse, date_jugement, etablissement_nom, montant, proprietaire, "
-        "ville, statut, date_statut, categorie"
-        ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-    )
-    parametres = (
+def construire_parametres_contravention(contravention):
+    """Construit les parametres SQL d'une contravention."""
+    return (
         contravention["etablissement_id"],
         contravention["id_poursuite"],
         contravention["business_id"],
@@ -312,7 +348,20 @@ def inserer_contravention(connexion, contravention):
         contravention["date_statut"],
         contravention["categorie"],
     )
-    connexion.execute(requete, parametres)
+
+
+def inserer_contravention(connexion, contravention):
+    """Insere une contravention dans la base de donnees."""
+    requete = (
+        "INSERT INTO contravention ("
+        "etablissement_id, id_poursuite, business_id, date, description, "
+        "adresse, date_jugement, etablissement_nom, montant, proprietaire, "
+        "ville, statut, date_statut, categorie"
+        ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    )
+    connexion.execute(requete, construire_parametres_contravention(
+        contravention
+    ))
 
 
 def trouver_etablissement_existant(index_business, index_etabs, etablissement):
@@ -367,6 +416,7 @@ def initialiser_stats():
         "doublons": 0,
         "supprimes": 0,
         "noms_nouveaux": set(),
+        "violations_nouvelles": [],
     }
 
 
@@ -376,6 +426,7 @@ def enregistrer_nouvelle_contravention(stats, contravention):
     nom = contravention["etablissement_nom"]
     if nom:
         stats["noms_nouveaux"].add(nom)
+    stats["violations_nouvelles"].append(creer_resume_violation(contravention))
 
 
 def enregistrer_etablissement_supprime(stats):
@@ -430,16 +481,53 @@ def trier_noms(noms):
     return sorted(set(noms), key=str.casefold)
 
 
+def lister_violations_depuis_date(connexion, date_min):
+    """Retourne les violations detectees depuis la derniere importation."""
+    requete = (
+        "SELECT id_poursuite, business_id, date, description, adresse, "
+        "etablissement_nom, montant, proprietaire, ville "
+        "FROM contravention WHERE etablissement_nom IS NOT NULL "
+        "AND etablissement_nom != '' AND date >= ? "
+        "ORDER BY etablissement_nom COLLATE NOCASE, date DESC"
+    )
+    lignes = connexion.execute(requete, (date_min,))
+    return [creer_resume_violation_ligne(ligne) for ligne in lignes]
+
+
+def dedoublonner_violations(violations):
+    """Retire les doublons de violation en conservant l'ordre."""
+    uniques = []
+    cles = set()
+    for violation in violations:
+        cle = creer_cle_contravention(violation)
+        if cle in cles:
+            continue
+        cles.add(cle)
+        uniques.append(violation)
+    return uniques
+
+
 def detecter_nouvelles_contraventions(
     connexion, derniere_importation, noms_inseres
 ):
     """Retourne la liste dedupliquee des etablissements a notifier."""
     if not derniere_importation:
         return []
-    if noms_inseres:
-        return trier_noms(noms_inseres)
     date_min = compacter_date_importation(derniere_importation)
-    return lister_noms_depuis_date(connexion, date_min)
+    noms = list(noms_inseres) + lister_noms_depuis_date(connexion, date_min)
+    return trier_noms(noms)
+
+
+def detecter_violations_nouvelles(
+    connexion, derniere_importation, violations_inseres
+):
+    """Retourne les violations detaillees a notifier."""
+    if not derniere_importation:
+        return []
+    date_min = compacter_date_importation(derniere_importation)
+    violations = list(violations_inseres)
+    violations.extend(lister_violations_depuis_date(connexion, date_min))
+    return dedoublonner_violations(violations)
 
 
 def formatter_courriel_violations(noms):
@@ -449,20 +537,87 @@ def formatter_courriel_violations(noms):
     return "\n".join(lignes)
 
 
-def creer_message_courriel(config_courriel, noms):
-    """Cree le courriel de notification des nouvelles contraventions."""
+def formater_montant_violation(montant):
+    """Retourne un montant lisible pour les courriels."""
+    if montant is None:
+        return "Non precise"
+    return f"{montant:.2f} $"
+
+
+def formatter_detail_violation(violation):
+    """Construit un bloc lisible pour une violation precise."""
+    lignes = [
+        f"Etablissement: {violation['etablissement_nom']}",
+        f"Date: {violation['date'] or 'Non precisee'}",
+        f"Description: {violation['description'] or 'Non precisee'}",
+        f"Adresse: {violation['adresse'] or 'Non precisee'}",
+        f"Ville: {violation['ville'] or 'Non precisee'}",
+        f"Montant: {formater_montant_violation(violation['montant'])}",
+    ]
+    if violation["id_poursuite"]:
+        lignes.append(f"Poursuite: {violation['id_poursuite']}")
+    return "\n".join(lignes)
+
+
+def construire_path_desabonnement(token, nom_etablissement):
+    """Construit le chemin E4 de desabonnement pour un etablissement."""
+    nom_encode = quote(nom_etablissement, safe="")
+    return f"/desabonnement?token={token}&etablissement={nom_encode}"
+
+
+def creer_lien_desabonnement(base_url, token, nom_etablissement):
+    """Construit le lien E4 complet de desabonnement."""
+    chemin = construire_path_desabonnement(token, nom_etablissement)
+    return f"{base_url}{chemin}" if base_url else chemin
+
+
+def lister_etablissements_notification(violations):
+    """Retourne les etablissements uniques d'une notification E3/E4."""
+    noms = []
+    vus = set()
+    for violation in violations:
+        nom = violation["etablissement_nom"]
+        if nom in vus:
+            continue
+        vus.add(nom)
+        noms.append(nom)
+    return noms
+
+
+def formatter_liens_desabonnement(liens_desabonnement):
+    """Construit la section texte listant les liens E4."""
+    lignes = ["Liens de desabonnement:", ""]
+    for nom, lien in liens_desabonnement.items():
+        lignes.append(f"- {nom}: {lien}")
+    return "\n".join(lignes)
+
+
+def formatter_courriel_surveillance(
+    nom_complet, violations, liens_desabonnement
+):
+    """Construit le texte du courriel pour un utilisateur surveillant."""
+    appel = f"Bonjour {nom_complet}," if nom_complet else "Bonjour,"
+    lignes = [appel, "", "De nouvelles contraventions ont ete detectees:", ""]
+    for violation in violations:
+        lignes.append(formatter_detail_violation(violation))
+        lignes.append("")
+    lignes.append(formatter_liens_desabonnement(liens_desabonnement))
+    return "\n".join(lignes).strip()
+
+
+def creer_message_courriel(config_courriel, destinataire, sujet, contenu):
+    """Cree un message de courriel pret a etre envoye."""
     message = EmailMessage()
     message["From"] = config_courriel["expediteur"]
-    message["To"] = config_courriel["destinataire"]
-    message["Subject"] = "Nouvelles contraventions alimentaires"
-    message.set_content(formatter_courriel_violations(noms))
+    message["To"] = destinataire
+    message["Subject"] = sujet
+    message.set_content(contenu)
     return message
 
 
-def envoyer_courriel_violations(config_courriel, noms):
-    """Envoie le courriel de notification avec STARTTLS."""
+def envoyer_message_courriel(config_courriel, message):
+    """Envoie un message de courriel avec STARTTLS."""
     contexte = ssl.create_default_context()
-    message = creer_message_courriel(config_courriel, noms)
     try:
         with smtplib.SMTP(
             config_courriel["smtp_host"], config_courriel["smtp_port"], 30
@@ -477,22 +632,177 @@ def envoyer_courriel_violations(config_courriel, noms):
         raise RuntimeError(f"L'envoi du courriel a echoue: {exc}") from exc
 
 
+def envoyer_courriel_violations(config_courriel, noms):
+    """Envoie le courriel B1 listant les etablissements detectes."""
+    message = creer_message_courriel(
+        config_courriel,
+        config_courriel["destinataire"],
+        "Nouvelles contraventions alimentaires",
+        formatter_courriel_violations(noms),
+    )
+    envoyer_message_courriel(config_courriel, message)
+
+
+def envoyer_courriel_surveillance(config_courriel, destinataire, notification):
+    """Envoie un courriel E3 a un utilisateur surveillant."""
+    message = creer_message_courriel(
+        config_courriel,
+        destinataire,
+        "Alerte surveillance - nouvelles contraventions",
+        formatter_courriel_surveillance(
+            notification["nom_complet"],
+            notification["violations"],
+            notification["liens_desabonnement"],
+        ),
+    )
+    envoyer_message_courriel(config_courriel, message)
+
+
+def journaliser_erreur_courriel(message):
+    """Affiche un avertissement sans interrompre l'importation."""
+    print(f"Avertissement courriel: {message}")
+
+
+def charger_destinataires_surveillance(connexion, etablissement_nom):
+    """Retourne les utilisateurs surveillant un etablissement exact."""
+    requete = (
+        "SELECT DISTINCT utilisateur.id, utilisateur.courriel, "
+        "utilisateur.nom_complet "
+        "FROM surveillance JOIN utilisateur ON utilisateur.id = "
+        "surveillance.utilisateur_id WHERE surveillance.nom_etablissement = ? "
+        "COLLATE NOCASE AND utilisateur.courriel IS NOT NULL "
+        "AND utilisateur.courriel != '' "
+        "ORDER BY utilisateur.courriel COLLATE NOCASE"
+    )
+    lignes = connexion.execute(requete, (etablissement_nom,))
+    return [
+        {
+            "utilisateur_id": ligne[0],
+            "courriel": ligne[1],
+            "nom_complet": ligne[2],
+        }
+        for ligne in lignes
+    ]
+
+
+def ajouter_notification_utilisateurs(notifications, destinataires, violation):
+    """Associe une violation a chaque utilisateur concerne."""
+    for destinataire in destinataires:
+        courriel = destinataire["courriel"]
+        entree = notifications.setdefault(courriel, {
+            "utilisateur_id": destinataire["utilisateur_id"],
+            "nom_complet": destinataire["nom_complet"],
+            "violations": [],
+        })
+        entree["violations"].append(violation)
+
+
+def grouper_notifications_surveillance(connexion, violations_nouvelles):
+    """Regroupe les violations a notifier par utilisateur."""
+    notifications = {}
+    for violation in violations_nouvelles:
+        destinataires = charger_destinataires_surveillance(
+            connexion, violation["etablissement_nom"]
+        )
+        ajouter_notification_utilisateurs(
+            notifications, destinataires, violation
+        )
+    return notifications
+
+
+def tenter_envoi_courriel_violations(config_courriel, noms_nouveaux):
+    """Tente l'envoi B1 sans bloquer l'importation en cas d'erreur."""
+    try:
+        envoyer_courriel_violations(config_courriel, noms_nouveaux)
+        return True
+    except RuntimeError as exc:
+        journaliser_erreur_courriel(str(exc))
+        return False
+
+
+def tenter_envoi_courriel_surveillance(
+    config_courriel, courriel, notification
+):
+    """Tente l'envoi E3 a un utilisateur sans interrompre l'importation."""
+    try:
+        envoyer_courriel_surveillance(config_courriel, courriel, notification)
+        return True
+    except RuntimeError as exc:
+        journaliser_erreur_courriel(str(exc))
+        return False
+
+
+def creer_liens_desabonnement(
+    connexion, config_courriel, utilisateur_id, violations
+):
+    """Genere les liens E4 d'un utilisateur et les persiste en base."""
+    liens = {}
+    for nom in lister_etablissements_notification(violations):
+        token = token_urlsafe(24)
+        remplacer_token_desabonnement_connexion(
+            connexion, token, utilisateur_id, nom
+        )
+        liens[nom] = creer_lien_desabonnement(
+            config_courriel["base_url"], token, nom
+        )
+    return liens
+
+
+def preparer_notification_surveillance(
+    connexion, config_courriel, notification
+):
+    """Ajoute les liens E4 au lot de violations a envoyer."""
+    liens = creer_liens_desabonnement(
+        connexion, config_courriel, notification["utilisateur_id"],
+        notification["violations"]
+    )
+    notification["liens_desabonnement"] = liens
+    return notification
+
+
+def notifier_surveillance_utilisateurs(
+    connexion, config_courriel, violations_nouvelles
+):
+    """Envoie les alertes E3 a chaque utilisateur concerne."""
+    succes = 0
+    notifications = grouper_notifications_surveillance(
+        connexion, violations_nouvelles
+    )
+    for courriel, notification in notifications.items():
+        notification = preparer_notification_surveillance(
+            connexion, config_courriel, notification
+        )
+        connexion.commit()
+        succes += int(tenter_envoi_courriel_surveillance(
+            config_courriel, courriel, notification
+        ))
+    return succes
+
+
 def enregistrer_importation(connexion, nb_nouvelles):
     """Insere une trace d'importation dans la table importation."""
     requete = "INSERT INTO importation (nb_nouvelles) VALUES (?)"
     connexion.execute(requete, (nb_nouvelles,))
 
 
-def traiter_notifications(connexion, config_courriel, noms_nouveaux):
-    """Envoie le courriel si necessaire puis trace l'importation."""
+def traiter_notifications(
+    connexion, config_courriel, noms_nouveaux, violations_nouvelles
+):
+    """Envoie les courriels B1/E3 puis trace l'importation."""
+    emails_envoyes = 0
     if not noms_nouveaux:
         enregistrer_importation(connexion, 0)
         connexion.commit()
         return False
-    envoyer_courriel_violations(config_courriel, noms_nouveaux)
+    emails_envoyes += int(tenter_envoi_courriel_violations(
+        config_courriel, noms_nouveaux
+    ))
+    emails_envoyes += notifier_surveillance_utilisateurs(
+        connexion, config_courriel, violations_nouvelles
+    )
     enregistrer_importation(connexion, len(noms_nouveaux))
     connexion.commit()
-    return True
+    return emails_envoyes > 0
 
 
 def afficher_resume(stats, noms_nouveaux, courriel_envoye):
@@ -505,34 +815,45 @@ def afficher_resume(stats, noms_nouveaux, courriel_envoye):
     print(f"Courriel envoye: {'oui' if courriel_envoye else 'non'}")
 
 
-def main():
-    """Execute l'importation CSV vers SQLite."""
-    connexion = None
+def executer_importation(chemin_db, url_csv, config_courriel):
+    """Execute l'importation complete et retourne son bilan."""
+    contenu = telecharger_csv(url_csv)
+    lignes = lire_lignes_csv(contenu)
+    connexion = ouvrir_connexion(chemin_db)
     try:
-        chemin_db, url_csv, config_courriel = charger_configuration()
-        assurer_schema_contrevenants(chemin_db)
-        contenu = telecharger_csv(url_csv)
-        lignes = lire_lignes_csv(contenu)
-        connexion = ouvrir_connexion(chemin_db)
         derniere_importation = charger_derniere_importation(connexion)
         stats = inserer_contraventions(connexion, lignes)
         connexion.commit()
         noms_nouveaux = detecter_nouvelles_contraventions(
             connexion, derniere_importation, stats["noms_nouveaux"]
         )
+        violations_nouvelles = detecter_violations_nouvelles(
+            connexion, derniere_importation, stats["violations_nouvelles"]
+        )
         courriel_envoye = traiter_notifications(
-            connexion, config_courriel, noms_nouveaux
+            connexion, config_courriel, noms_nouveaux, violations_nouvelles
+        )
+        return stats, noms_nouveaux, courriel_envoye
+    except Exception:
+        connexion.rollback()
+        raise
+    finally:
+        connexion.close()
+
+
+def main():
+    """Execute l'importation CSV vers SQLite."""
+    try:
+        chemin_db, url_csv, config_courriel = charger_configuration()
+        assurer_schema_contrevenants(chemin_db)
+        stats, noms_nouveaux, courriel_envoye = executer_importation(
+            chemin_db, url_csv, config_courriel
         )
         afficher_resume(stats, noms_nouveaux, courriel_envoye)
         return 0
     except Exception as exc:
-        if connexion is not None:
-            connexion.rollback()
         print(f"Erreur: {exc}")
         return 1
-    finally:
-        if connexion is not None:
-            connexion.close()
 
 
 if __name__ == "__main__":

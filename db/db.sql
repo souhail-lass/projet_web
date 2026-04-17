@@ -95,6 +95,21 @@ CREATE TABLE IF NOT EXISTS surveillance (
     UNIQUE(utilisateur_id, nom_etablissement)
 );
 
+-- Unsubscribe tokens for surveillance emails (E4)
+CREATE TABLE IF NOT EXISTS token_desabonnement (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    token           TEXT    NOT NULL UNIQUE,
+    utilisateur_id  INTEGER NOT NULL,
+    nom_etablissement TEXT  NOT NULL,
+    date_creation   TEXT    NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (utilisateur_id) REFERENCES utilisateur(id)
+        ON DELETE CASCADE,
+    UNIQUE(utilisateur_id, nom_etablissement)
+);
+
+CREATE INDEX IF NOT EXISTS idx_token_desabonnement_token
+    ON token_desabonnement(token);
+
 -- Track last import timestamp for detecting new violations (B1/E3)
 CREATE TABLE IF NOT EXISTS importation (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,

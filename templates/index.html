@@ -3,226 +3,304 @@
 {% block titre %}Recherche | Inspections alimentaires{% endblock %}
 
 {% block contenu %}
-  <section class="hero-panel p-4 p-lg-5 mb-4">
-    <p class="eyebrow mb-2">Base de donnees des infractions alimentaires</p>
-    <h1 class="display-6 mb-3">Rechercher un etablissement, un proprietaire ou une rue</h1>
-    <p class="lead mb-0">
-      Remplissez un seul champ pour lancer une recherche et afficher chaque
-      contravention associee.
-    </p>
+  <section class="hero-panel hero-panel--landing p-4 p-lg-5 mb-4">
+    <div class="hero-layout">
+      <div class="hero-copy">
+        <p class="eyebrow mb-3">Base publique de surveillance alimentaire</p>
+        <h1 class="display-5 mb-3">
+          Explorer les infractions alimentaires avec une lecture plus nette.
+        </h1>
+        <p class="lead mb-4">
+          Recherchez un etablissement, isolez une periode critique ou consultez
+          l'historique complet d'un lieu sans vous perdre dans des tableaux
+          techniques.
+        </p>
+        <div class="hero-badges">
+          <span class="metric-pill">Recherche publique</span>
+          <span class="metric-pill">Actions Ajax</span>
+          <span class="metric-pill">Surveillance par courriel</span>
+        </div>
+      </div>
+      <aside class="hero-aside">
+        <div class="hero-note-card">
+          <p class="eyebrow mb-2">Lecture rapide</p>
+          <h2 class="h4 mb-3">Trois facons d'explorer les donnees</h2>
+          <ul class="feature-list mb-0">
+            <li>Recherche textuelle pour une consultation classique.</li>
+            <li>Vue par periode pour reperer les etablissements les plus touches.</li>
+            <li>Historique complet par etablissement avec details lisibles.</li>
+          </ul>
+        </div>
+      </aside>
+    </div>
   </section>
 
-  <section aria-labelledby="titre-recherche" class="content-panel p-4 p-lg-5">
-    <div class="d-flex flex-column flex-lg-row gap-3 align-items-lg-end mb-4">
-      <div>
-        <p class="eyebrow mb-2">A2</p>
-        <h2 id="titre-recherche" class="h3 mb-0">Formulaire de recherche</h2>
-      </div>
-      <p class="text-secondary mb-0">
-        Utilisez le patron POST-REDIRECT-GET pour afficher les resultats.
-      </p>
-    </div>
-    <form action="{{ url_for('rediriger_recherche') }}" method="post" novalidate>
-      <div class="row g-3">
-        <div class="col-12 col-lg-4">
-          <label class="form-label" for="nom">Nom d'etablissement</label>
-          <input class="form-control" id="nom" name="nom" type="text" placeholder="Ex. MARCHE MADHUBON">
-        </div>
-        <div class="col-12 col-lg-4">
-          <label class="form-label" for="proprietaire">Proprietaire</label>
-          <input class="form-control" id="proprietaire" name="proprietaire" type="text" placeholder="Ex. 9068-9811 QUEBEC INC.">
-        </div>
-        <div class="col-12 col-lg-4">
-          <label class="form-label" for="rue">Rue</label>
-          <input class="form-control" id="rue" name="rue" type="text" placeholder="Ex. Ogilvy">
-        </div>
-      </div>
-      <div class="d-flex flex-column flex-sm-row gap-3 mt-4">
-        <button class="btn btn-dark px-4" type="submit">Voir les contraventions</button>
-        <a class="btn btn-outline-dark px-4" href="{{ url_for('page_documentation') }}">
-          Consulter l'API date
-        </a>
-      </div>
-    </form>
-  </section>
-
-  <section
-    aria-labelledby="titre-recherche-dates"
-    class="content-panel p-4 p-lg-5 mt-4"
-  >
-    <div class="d-flex flex-column flex-lg-row gap-3 align-items-lg-end mb-4">
-      <div>
-        <p class="eyebrow mb-2">A5</p>
-        <h2 id="titre-recherche-dates" class="h3 mb-0">
-          Recherche Ajax par plage de dates
-        </h2>
-      </div>
-      <p class="text-secondary mb-0">
-        Les resultats se chargent sous le formulaire, sans recharger la page,
-        puis peuvent etre modifies ou supprimes directement.
-      </p>
-    </div>
-    <form id="date-search-form" novalidate>
-      <div class="row g-3 align-items-end">
-        <div class="col-12 col-lg-3">
-          <label class="form-label" for="du">Du</label>
-          <input class="form-control" id="du" name="du" type="date">
-        </div>
-        <div class="col-12 col-lg-3">
-          <label class="form-label" for="au">Au</label>
-          <input class="form-control" id="au" name="au" type="date">
-        </div>
-        <div class="col-12 col-md-6 col-lg-3">
-          <label class="form-label" for="d3-auth-username">
-            Utilisateur D4
-          </label>
-          <input
-            class="form-control"
-            id="d3-auth-username"
-            name="d3_auth_username"
-            type="text"
-            autocomplete="username"
-          >
-        </div>
-        <div class="col-12 col-md-6 col-lg-3">
-          <label class="form-label" for="d3-auth-password">
-            Mot de passe D4
-          </label>
-          <input
-            class="form-control"
-            id="d3-auth-password"
-            name="d3_auth_password"
-            type="password"
-            autocomplete="current-password"
-          >
-        </div>
-        <div class="col-12 d-grid d-lg-flex justify-content-lg-end">
-          <button class="btn btn-dark" type="submit">
-            Chercher
-          </button>
-        </div>
-      </div>
-    </form>
-    <p class="text-secondary small mt-3 mb-0">
-      Les identifiants D4 sont requis pour les actions Modifier et Supprimer.
-    </p>
-    <div
-      id="date-search-feedback"
-      class="mt-4"
-      aria-live="polite"
-      aria-atomic="true"
-    ></div>
+  <div class="home-grid mb-4">
     <section
-      id="date-search-results"
-      class="mt-4 d-none"
-      aria-labelledby="titre-resultats-dates"
-      hidden
+      aria-labelledby="titre-recherche"
+      class="content-panel spotlight-panel p-4 p-lg-5"
     >
-      <div class="d-flex flex-column flex-lg-row gap-3 align-items-lg-end mb-3">
+      <div class="section-head mb-4">
         <div>
-          <h3 id="titre-resultats-dates" class="h4 mb-1">
-            Contraventions durant cette periode
-          </h3>
-          <p id="date-search-summary" class="text-secondary mb-0"></p>
+          <p class="eyebrow mb-2">Recherche principale</p>
+          <h2 id="titre-recherche" class="h3 mb-0">
+            Nom d'etablissement, proprietaire ou rue
+          </h2>
         </div>
+        <p class="section-copy mb-0">
+          Choisissez un seul critere pour afficher une liste detaillee de
+          contraventions sur une page complete.
+        </p>
       </div>
-      <div class="table-responsive">
-        <table class="table table-hover align-middle period-table">
-          <thead>
-            <tr>
-              <th scope="col">Nom de l'etablissement</th>
-              <th scope="col">Nombre de contraventions durant cette periode</th>
-              <th scope="col">Actions</th>
-            </tr>
-          </thead>
-          <tbody id="date-search-body"></tbody>
-        </table>
-      </div>
-    </section>
-  </section>
-
-  <section
-    aria-labelledby="titre-recherche-etablissement"
-    class="content-panel p-4 p-lg-5 mt-4"
-  >
-    <div class="d-flex flex-column flex-lg-row gap-3 align-items-lg-end mb-4">
-      <div>
-        <p class="eyebrow mb-2">A6</p>
-        <h2 id="titre-recherche-etablissement" class="h3 mb-0">
-          Recherche Ajax par nom d'etablissement
-        </h2>
-      </div>
-      <p class="text-secondary mb-0">
-        La liste se charge au demarrage, puis chaque infraction s'affiche sous
-        le formulaire sans rechargement.
-      </p>
-    </div>
-    <form id="restaurant-search-form" novalidate>
-      <div class="row g-3 align-items-end">
-        <div class="col-12 col-lg-9">
-          <label class="form-label" for="restaurant-search-select">
-            Etablissement
-          </label>
-          <select
-            class="form-select"
-            id="restaurant-search-select"
-            name="restaurant"
-            disabled
-          >
-            <option value="">Chargement des etablissements...</option>
-          </select>
+      <form action="{{ url_for('rediriger_recherche') }}" method="post" novalidate>
+        <div class="row g-3">
+          <div class="col-12 col-lg-4">
+            <label class="form-label" for="nom">Nom d'etablissement</label>
+            <input
+              class="form-control"
+              id="nom"
+              name="nom"
+              type="text"
+              placeholder="Ex. MARCHE MADHUBON"
+            >
+          </div>
+          <div class="col-12 col-lg-4">
+            <label class="form-label" for="proprietaire">Proprietaire</label>
+            <input
+              class="form-control"
+              id="proprietaire"
+              name="proprietaire"
+              type="text"
+              placeholder="Ex. 9068-9811 QUEBEC INC."
+            >
+          </div>
+          <div class="col-12 col-lg-4">
+            <label class="form-label" for="rue">Rue</label>
+            <input
+              class="form-control"
+              id="rue"
+              name="rue"
+              type="text"
+              placeholder="Ex. Ogilvy"
+            >
+          </div>
         </div>
-        <div class="col-12 col-lg-3 d-grid">
-          <button class="btn btn-dark" type="submit">
-            Voir les infractions
+        <div class="form-actions d-flex flex-column flex-sm-row gap-3 mt-4">
+          <button class="btn btn-dark px-4" type="submit">
+            Voir les contraventions
           </button>
+          <a class="btn btn-outline-dark px-4" href="{{ url_for('page_documentation') }}">
+            Consulter l'API
+          </a>
         </div>
-      </div>
-    </form>
-    <div
-      id="restaurant-search-feedback"
-      class="mt-4"
-      aria-live="polite"
-      aria-atomic="true"
-    ></div>
-    <section
-      id="restaurant-search-results"
-      class="mt-4 d-none"
-      aria-labelledby="titre-resultats-etablissement"
-      hidden
-    >
-      <div class="d-flex flex-column flex-lg-row gap-3 align-items-lg-end mb-3">
-        <div>
-          <h3 id="titre-resultats-etablissement" class="h4 mb-1">
-            Toutes les infractions de l'etablissement
-          </h3>
-          <p id="restaurant-search-summary" class="text-secondary mb-0"></p>
-        </div>
-      </div>
-      <div class="table-responsive">
-        <table class="table table-hover align-middle restaurant-table">
-          <thead>
-            <tr>
-              <th scope="col">ID</th>
-              <th scope="col">Etablissement ID</th>
-              <th scope="col">Poursuite</th>
-              <th scope="col">Business ID</th>
-              <th scope="col">Etablissement</th>
-              <th scope="col">Proprietaire</th>
-              <th scope="col">Adresse</th>
-              <th scope="col">Ville</th>
-              <th scope="col">Date</th>
-              <th scope="col">Date jugement</th>
-              <th scope="col">Statut</th>
-              <th scope="col">Date statut</th>
-              <th scope="col">Categorie</th>
-              <th scope="col">Montant</th>
-              <th scope="col">Description</th>
-            </tr>
-          </thead>
-          <tbody id="restaurant-search-body"></tbody>
-        </table>
-      </div>
+      </form>
     </section>
-  </section>
+
+    <aside class="content-panel note-panel p-4 p-lg-5" aria-label="Conseils">
+      <p class="eyebrow mb-2">Avant de commencer</p>
+      <h2 class="h4 mb-3">Comment lire les resultats</h2>
+      <div class="info-list">
+        <div class="info-item">
+          <span class="info-index">1</span>
+          <p class="mb-0">
+            La recherche textuelle ouvre la vue la plus detaillee.
+          </p>
+        </div>
+        <div class="info-item">
+          <span class="info-index">2</span>
+          <p class="mb-0">
+            La recherche par dates met en avant les etablissements les plus
+            exposes sur une periode donnee.
+          </p>
+        </div>
+        <div class="info-item">
+          <span class="info-index">3</span>
+          <p class="mb-0">
+            La recherche par nom affiche ensuite chaque infraction comme un
+            dossier individuel.
+          </p>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="tool-grid">
+    <section
+      aria-labelledby="titre-recherche-dates"
+      class="content-panel tool-card p-4 p-lg-5"
+    >
+      <div class="section-head mb-4">
+        <div>
+          <p class="eyebrow mb-2">Vue par periode</p>
+          <h2 id="titre-recherche-dates" class="h3 mb-0">
+            Identifier les etablissements les plus exposes
+          </h2>
+        </div>
+        <p class="section-copy mb-0">
+          Les resultats s'affichent sous forme de classement avec actions
+          rapides de modification ou suppression.
+        </p>
+      </div>
+      <form id="date-search-form" novalidate>
+        <div class="row g-3 align-items-end">
+          <div class="col-12 col-md-6 col-xl-4">
+            <label class="form-label" for="du">Du</label>
+            <input class="form-control" id="du" name="du" type="date">
+          </div>
+          <div class="col-12 col-md-6 col-xl-4">
+            <label class="form-label" for="au">Au</label>
+            <input class="form-control" id="au" name="au" type="date">
+          </div>
+          <div class="col-12 col-xl-4 d-grid">
+            <button class="btn btn-dark" type="submit">
+              Lancer l'analyse
+            </button>
+          </div>
+        </div>
+      </form>
+      <details class="utility-details mt-4">
+        <summary>Afficher les options d'administration D4</summary>
+        <div class="row g-3 mt-1">
+          <div class="col-12 col-md-6">
+            <label class="form-label" for="d3-auth-username">
+              Utilisateur D4
+            </label>
+            <input
+              class="form-control"
+              id="d3-auth-username"
+              name="d3_auth_username"
+              type="text"
+              autocomplete="username"
+            >
+          </div>
+          <div class="col-12 col-md-6">
+            <label class="form-label" for="d3-auth-password">
+              Mot de passe D4
+            </label>
+            <input
+              class="form-control"
+              id="d3-auth-password"
+              name="d3_auth_password"
+              type="password"
+              autocomplete="current-password"
+            >
+          </div>
+        </div>
+        <p class="small text-secondary mt-3 mb-0">
+          Ces identifiants sont requis uniquement pour les actions Modifier et
+          Supprimer.
+        </p>
+      </details>
+      <div
+        id="date-search-feedback"
+        class="mt-4"
+        aria-live="polite"
+        aria-atomic="true"
+      ></div>
+      <section
+        id="date-search-results"
+        class="mt-4 d-none"
+        aria-labelledby="titre-resultats-dates"
+        hidden
+      >
+        <div class="result-head mb-3">
+          <div>
+            <h3 id="titre-resultats-dates" class="h4 mb-1">
+              Classement des etablissements concernes
+            </h3>
+            <p id="date-search-summary" class="text-secondary mb-0"></p>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="table data-table rank-table mb-0">
+            <thead>
+              <tr>
+                <th scope="col">Rang</th>
+                <th scope="col">Etablissement</th>
+                <th scope="col">Contraventions</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="date-search-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+
+    <section
+      aria-labelledby="titre-recherche-etablissement"
+      class="content-panel tool-card p-4 p-lg-5"
+    >
+      <div class="section-head mb-4">
+        <div>
+          <p class="eyebrow mb-2">Dossier complet</p>
+          <h2 id="titre-recherche-etablissement" class="h3 mb-0">
+            Explorer les infractions d'un etablissement
+          </h2>
+        </div>
+        <p class="section-copy mb-0">
+          La liste d'infractions se charge sans rechargement dans un tableau
+          detaille, plus simple a parcourir.
+        </p>
+      </div>
+      <form id="restaurant-search-form" novalidate>
+        <div class="row g-3 align-items-end">
+          <div class="col-12 col-xl-9">
+            <label class="form-label" for="restaurant-search-select">
+              Etablissement
+            </label>
+            <select
+              class="form-select"
+              id="restaurant-search-select"
+              name="restaurant"
+              disabled
+            >
+              <option value="">Chargement des etablissements...</option>
+            </select>
+          </div>
+          <div class="col-12 col-xl-3 d-grid">
+            <button class="btn btn-dark" type="submit">
+              Ouvrir le dossier
+            </button>
+          </div>
+        </div>
+      </form>
+      <div
+        id="restaurant-search-feedback"
+        class="mt-4"
+        aria-live="polite"
+        aria-atomic="true"
+      ></div>
+      <section
+        id="restaurant-search-results"
+        class="mt-4 d-none"
+        aria-labelledby="titre-resultats-etablissement"
+        hidden
+      >
+        <div class="result-head mb-3">
+          <div>
+            <h3 id="titre-resultats-etablissement" class="h4 mb-1">
+              Tableau detaille des infractions
+            </h3>
+            <p id="restaurant-search-summary" class="text-secondary mb-0"></p>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="table data-table violation-table mb-0">
+            <thead>
+              <tr>
+                <th scope="col">Date</th>
+                <th scope="col">Infraction</th>
+                <th scope="col">Adresse</th>
+                <th scope="col">Statut</th>
+                <th scope="col">Montant</th>
+                <th scope="col">References</th>
+              </tr>
+            </thead>
+            <tbody id="restaurant-search-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+  </div>
 {% endblock %}
